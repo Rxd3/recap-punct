@@ -21,6 +21,12 @@ def test_clean_removes_what_was_not_spoken():
     assert clean(raw) == "Hello there. It's late. Now go."
 
 
+def test_clean_removes_repeated_speaker_names_only():
+    talk = "John Lee: Hi. Ann: Hello. John Lee: One thing: rest. Ann: Yes. John Lee: Bye. Ann: Bye."
+    assert clean(talk) == "Hi. Hello. One thing: rest. Yes. Bye. Bye."
+    assert clean("Remember: be kind. Note: go. Note: stay. Note: sit.").count(":") == 4
+
+
 @pytest.mark.parametrize(
     ("text", "expected"),
     [

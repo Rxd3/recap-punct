@@ -27,6 +27,11 @@ _SOUND = re.compile(
 _TIMECODE = re.compile(r"\b\d{1,2}:\d{2}:\d{2}(?:[.,]\d+)?\b")
 _TURN = re.compile(r">>+|♪+|♫+")
 _SPEAKER = re.compile(r"(?:(?<=^)|(?<=[.?!] ))(?:[A-Z][A-Z.'-]+ ?){1,3}:(?= )")
+_NAME = re.compile(r"(?:(?<=^)|(?<=[.?!] ))([A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,2}):(?= )")
+_NOT_NAMES = frozenset(
+    "Note Example Step Tip Question Answer Rule Fact Part Chapter Number".split()
+)
+_NAME_REPEATS = 3
 _GLUED = re.compile(r"(?<=[a-z][.?!,])(?=[A-Z][a-z])")
 _DASH = re.compile(r"--|[–—]|\s-(?=\s|$)")
 _ELLIPSIS = re.compile(r"\.{2,}|…")
@@ -52,14 +57,21 @@ class Limits:
     validation_share: float = 0.03
 
 
+def _without_repeated_names(text: str) -> str:
+    """Remove labels such as 'John Smith:' that recur at sentence starts of one transcript."""
+    seen = Counter(match.group(1) for match in _NAME.finditer(text))
+    names = {n for n, times in seen.items() if times >= _NAME_REPEATS and n not in _NOT_NAMES}
+    return _NAME.sub(lambda match: "" if match.group(1) in names else match.group(), text)
+
+
 def clean(text: str) -> str:
     """Remove what was not spoken: tags, sound notes, timecodes, speaker names and web codes."""
     text = html.unescape(html.unescape(text)).replace("\u00a0", " ").replace("’", "'")
     text = " ".join(text.split())
     for pattern in (_TAG, _SOUND, _TIMECODE, _TURN):
         text = " ".join(pattern.sub(" ", text).split())
-    text = " ".join(_SPEAKER.sub("", text).split())
-    return _GLUED.sub(" ", text)
+    text = _GLUED.sub(" ", " ".join(_SPEAKER.sub("", text).split()))
+    return " ".join(_without_repeated_names(text).split())
 
 
 def _mark(gap: str, last: bool) -> str:
