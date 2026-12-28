@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.DS_Store
+.env
+
+# Datasets, trained models and run outputs are never committed.
+/data/
+/models/
+/runs/
+*.onnx
+*.safetensors
+*.pt
