@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from .encoding import SpecialIds, Window, join_pieces, pad, plan_windows, word_pieces
-from .labels import CASE_LABELS, PUNCT_LABELS, WordLabel
+from .labels import CASE_LABELS, PUNCT_LABELS, WordLabel, capitalise_sentences
 from .text import split_words, write_labels
 
 MODEL_ENV = "RECAP_PUNCT_MODEL"
@@ -89,7 +89,10 @@ class Restorer:
                     results[index][word] = WordLabel(
                         PUNCT_LABELS[punct[row, position]], CASE_LABELS[case[row, position]]
                     )
-        return [[label for label in labels if label is not None] for labels in results]
+        return [
+            capitalise_sentences(label for label in labels if label is not None)
+            for labels in results
+        ]
 
     def _run(self, rows: list[list[int]]) -> tuple[np.ndarray, np.ndarray]:
         ids = np.array(pad(rows, self._special.pad), dtype=np.int64)

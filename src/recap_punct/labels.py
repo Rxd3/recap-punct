@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import NamedTuple
 
 PUNCT_LABELS = ("O", "COMMA", "PERIOD", "QUESTION")
@@ -12,6 +13,20 @@ MARKS = {"O": "", "COMMA": ",", "PERIOD": ".", "QUESTION": "?"}
 class WordLabel(NamedTuple):
     punct: str
     case: str
+
+
+def capitalise_sentences(labels: Iterable[WordLabel]) -> list[WordLabel]:
+    """Give every word after a full stop or question mark a capital.
+
+    The model decides marks and casing separately, so the two can disagree: "Hello. how are you?"
+    """
+    result: list[WordLabel] = []
+    for label in labels:
+        starts = bool(result) and result[-1].punct in ("PERIOD", "QUESTION")
+        result.append(
+            WordLabel(label.punct, "FIRST_UPPER") if starts and label.case == "LOWER" else label
+        )
+    return result
 
 
 def case_of(word: str) -> str:

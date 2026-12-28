@@ -1,6 +1,6 @@
 import pytest
 
-from recap_punct.labels import WordLabel, apply_case, case_of
+from recap_punct.labels import WordLabel, apply_case, capitalise_sentences, case_of
 from recap_punct.text import split_words, write_labels
 
 
@@ -80,3 +80,10 @@ def test_number_of_labels_must_match():
 def test_case_round_trip(word, label):
     assert case_of(word) == label
     assert apply_case(word.lower(), label) == word
+
+
+def test_words_after_a_sentence_end_get_a_capital():
+    labels = [("PERIOD", "LOWER"), ("COMMA", "LOWER"), ("QUESTION", "LOWER"), ("O", "ALL_UPPER")]
+    fixed = capitalise_sentences(WordLabel(*label) for label in labels)
+    assert [label.case for label in fixed] == ["LOWER", "FIRST_UPPER", "LOWER", "ALL_UPPER"]
+    assert [label.punct for label in fixed] == [punct for punct, _ in labels]
