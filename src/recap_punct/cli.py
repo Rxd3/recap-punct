@@ -27,6 +27,11 @@ def _parser() -> argparse.ArgumentParser:
     restore.add_argument("--file", type=Path, help="read the text from this UTF-8 file")
     restore.add_argument("--model", type=Path, help="model folder (default: $RECAP_PUNCT_MODEL)")
 
+    prepare = commands.add_parser("prepare", help="build training data from YouTube-Commons files")
+    prepare.add_argument("files", type=Path, nargs="+", help="YouTube-Commons Parquet files")
+    prepare.add_argument("--out", type=Path, required=True, help="new data folder")
+    prepare.add_argument("--exclude-videos", type=Path, help="video IDs to leave out, one per line")
+
     train = commands.add_parser("train", help="fine-tune a small encoder (needs the 'train' extra)")
     _add_data(train, "train")
     _add_data(train, "validation")
@@ -74,6 +79,16 @@ def _restore(args: argparse.Namespace) -> None:
     sys.stdout.write(restore(text, args.model))
 
 
+def _prepare(args: argparse.Namespace) -> None:
+    from .data import read_ids
+    from .prepare import prepare, read_youtube_commons
+
+    excluded = frozenset(read_ids(args.exclude_videos)) if args.exclude_videos else frozenset()
+    rows = (item for path in args.files for item in read_youtube_commons(path))
+    counts = prepare(rows, args.out, source="youtube-commons", excluded=excluded)
+    print(json.dumps(counts, indent=2))
+
+
 def _train(args: argparse.Namespace) -> None:
     from .data import read_examples
     from .train import TrainConfig, train
@@ -115,8 +130,20 @@ def _benchmark(args: argparse.Namespace) -> None:
     print(to_markdown(report))
 
 
-_COMMANDS = {"restore": _restore, "train": _train, "export": _export, "benchmark": _benchmark}
-_EXTRA_OF = {"torch": "train", "transformers": "train", "onnx": "train", "sherpa_onnx": "bench"}
+_COMMANDS = {
+    "restore": _restore,
+    "prepare": _prepare,
+    "train": _train,
+    "export": _export,
+    "benchmark": _benchmark,
+}
+_EXTRA_OF = {
+    "torch": "train",
+    "transformers": "train",
+    "onnx": "train",
+    "pyarrow": "train",
+    "sherpa_onnx": "bench",
+}
 
 
 def main(argv: list[str] | None = None) -> int:

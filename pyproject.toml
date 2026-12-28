@@ -14,7 +14,7 @@ keywords = ["punctuation", "truecasing", "speech-recognition", "asr", "onnx"]
 dependencies = ["numpy>=1.24", "onnxruntime>=1.17", "tokenizers>=0.15,<1"]
 
 [project.optional-dependencies]
-train = ["torch>=2.2", "transformers>=4.40", "onnx>=1.15", "onnxscript>=0.1"]
+train = ["torch>=2.2", "transformers>=4.40", "onnx>=1.15", "onnxscript>=0.1", "pyarrow>=14"]
 bench = ["sherpa-onnx>=1.10.20"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "build>=1.2"]
 

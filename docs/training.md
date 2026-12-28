@@ -20,6 +20,20 @@ Two optional files go with it: a list of sample IDs to use, one per line, and a 
 The `mode_A` and `mode_C` files of the RECAP data release `sponspeech-m1-v2` use this format. SponSpeech is
 licensed CC BY-NC 4.0, so use it for research and testing, not for a model offered for commercial use.
 
+## Build openly licensed training data
+
+[YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) holds transcripts under CC BY 4.0. Most of
+them are captions without punctuation, so only a small share is used.
+
+```bash
+recap-punct prepare data/youtube-commons/*.parquet --out data/open --exclude-videos test-videos.txt
+```
+
+`test-videos.txt` lists the video IDs of every validation and test set you will score on. The new folder holds
+`train.jsonl`, `validation.jsonl`, their mask files, the reasons for dropped transcripts in `counts.json`, and
+`sources.jsonl`. Publish `sources.jsonl` with the model: CC BY requires credit to the creators. Validation uses
+channels that are not in the training data.
+
 ## Compare a small model with Edge-Punct-Casing
 
 The commands expect the unpacked data release in `data/`. Lines are split with `\` for macOS and Linux; in

@@ -52,7 +52,7 @@ def split_words(text: str) -> list[Word]:
     return words
 
 
-def _has_inner_capital(surface: str) -> bool:
+def has_inner_capital(surface: str) -> bool:
     """True for deliberate mixed casing such as 'iPhone' or 'McDonald'."""
     letters = [char for char in surface if char.isalpha()]
     return any(c.isupper() for c in letters[1:]) and any(c.islower() for c in letters)
@@ -76,7 +76,7 @@ def write_labels(text: str, words: Sequence[Word], labels: Sequence[WordLabel]) 
     position = 0
     for word, label in zip(words, labels, strict=True):
         surface = word.surface
-        if not _has_inner_capital(surface):
+        if not has_inner_capital(surface):
             surface = apply_case(surface.lower(), label.case)
         mark = MARKS[label.punct]
         if mark == "." and surface.endswith("."):  # 'etc.' already ends the sentence
