@@ -245,7 +245,7 @@ def train(
         similar = similar_words(gold.vocab, counts, read_pronunciations(pronunciations))
     encoder, tokenizer, special = pretrained or load_pretrained(config)
     device = _device()
-    model = Tagger(encoder).to(device)
+    model = Tagger(encoder).float().to(device)  # some checkpoints load as float16, which overflows
     held_out = {
         name: (items, Corpus.from_examples(items, joined=False))
         for name, items in (("utterances", list(validation)), ("passages", passages(validation)))

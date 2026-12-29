@@ -50,7 +50,7 @@ def model_dir(tmp_path_factory):
 
     folder = tmp_path_factory.mktemp("model")
     torch.manual_seed(0)
-    config = TrainConfig(max_length=40, epochs=8, batch_size=8, learning_rate=1e-2)
+    config = TrainConfig(max_length=40, epochs=12, batch_size=8, learning_rate=1e-2)
     history = train(
         talk("a", 240),
         talk("b", 40),
@@ -60,6 +60,7 @@ def model_dir(tmp_path_factory):
         log=lambda line: None,
     )
     assert max(row["selection"] for row in history) > 0.95
+    assert max(row["utterances"]["casing"] for row in history) > 0.6  # no word is in all capitals
     export(folder / "checkpoint", folder / "full", name="tiny", data_license="MIT", quantize=False)
     return export(folder / "checkpoint", folder / "onnx", name="tiny", data_license="MIT")
 
