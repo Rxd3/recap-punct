@@ -102,6 +102,33 @@ def test_command_line(model_dir, tmp_path, capsys):
     assert json.loads(report.read_text())["utterances"]["examples"] == 12
 
 
+def test_learning_from_a_teacher_and_from_recogniser_errors(model_dir, tmp_path, capsys):
+    from recap_punct.corpus import Corpus
+    from recap_punct.train import TrainConfig, train
+
+    captions, taught = tmp_path / "captions.npz", tmp_path / "taught.npz"
+    Corpus.from_texts([(" ".join(SENTENCES * 40)).split()]).save(captions)
+    checkpoint = model_dir.parent / "checkpoint"
+    assert main(["teach", str(checkpoint), "--captions", str(captions), "--out", str(taught)]) == 0
+    assert "520 words" in capsys.readouterr().out
+    labelled = Corpus.load(taught)
+    assert labelled.ends.sum() == 160
+    sounds = tmp_path / "cmudict.dict"
+    sounds.write_text("tea T IY1\nthey DH EY1\nthe DH AH0\nwe W IY1\n")
+    history = train(
+        talk("a", 160),
+        talk("b", 40),
+        tmp_path / "student",
+        TrainConfig(max_length=40, epochs=8, batch_size=8, learning_rate=1e-2, errors=True),
+        taught=labelled,
+        teacher=checkpoint,
+        pronunciations=sounds,
+        pretrained=tiny_pretrained(),
+        log=lambda line: None,
+    )
+    assert max(row["selection"] for row in history) > 0.9
+
+
 def test_overlapping_videos_are_refused(tmp_path):
     from recap_punct.train import TrainConfig, train
 

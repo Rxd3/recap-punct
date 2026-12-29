@@ -10,11 +10,13 @@ import hashlib
 import html
 import json
 import re
+import sys
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from .corpus import Corpus
 from .data import Example
 from .labels import WordLabel, case_of
 from .text import has_inner_capital, split_words
@@ -55,6 +57,7 @@ class Limits:
     channel_words: int = 60_000
     utterance_words: int = 15
     validation_share: float = 0.03
+    caption_words: int = 6_000  # per video
 
 
 def _without_repeated_names(text: str) -> str:
@@ -162,6 +165,12 @@ def utterances(example: Example, min_words: int) -> list[Example]:
     return pieces
 
 
+def is_caption(example: Example, limits: Limits) -> bool:
+    """Whether a transcript looks like raw recogniser output: long, with next to no marks."""
+    marked = sum(item.punct != "O" for item in example.labels)
+    return len(example.words) >= 3 * limits.min_words and marked <= 0.01 * len(example.words)
+
+
 def _is_validation(channel: str, share: float) -> bool:
     """Whole channels go to validation, so no speaker or show is on both sides."""
     digest = hashlib.sha256(channel.encode("utf-8")).digest()
@@ -187,6 +196,18 @@ def read_youtube_commons(path: Path) -> Iterator[Transcript]:
                 )
 
 
+def _credit(item: Transcript, split: str, words: int) -> dict:
+    return {
+        "video": item.video,
+        "link": item.link,
+        "title": item.title,
+        "channel": item.channel,
+        "license": item.license,
+        "split": split,
+        "words": words,
+    }
+
+
 def prepare(
     transcripts: Iterable[Transcript],
     out: Path,
@@ -194,8 +215,12 @@ def prepare(
     source: str,
     excluded: frozenset[str] = frozenset(),
     limits: Limits | None = None,
+    captions: int = 0,
 ) -> dict[str, int]:
     """Write train.jsonl, validation.jsonl and their masks to the new folder `out`.
+
+    With `captions`, captions.npz gets up to that many words of raw captions without marks, for a
+    teacher model to label. They come from channels outside the validation data.
 
     sources.jsonl credits every video used, which CC BY asks for. The result counts what was kept
     and why the rest was dropped.
@@ -205,8 +230,11 @@ def prepare(
     seen_videos: set[str] = set()
     seen_texts: set[bytes] = set()
     channel_words: Counter[str] = Counter()
+    caption_channels: Counter[str] = Counter()
+    caption_texts: list[list[str]] = []
     counts: Counter[str] = Counter()
-    names = ("train", "validation", "train.masks", "validation.masks", "sources")
+    names: tuple[str, ...] = ("train", "validation", "train.masks", "validation.masks", "sources")
+    names += ("captions.sources",) if captions else ()
     files = {name: (out / f"{name}.jsonl").open("w", encoding="utf-8") for name in names}
 
     def write(name: str, row: dict) -> None:
@@ -237,6 +265,21 @@ def prepare(
             reason = reason_to_drop(item, example)
             if reason:
                 counts[f"dropped: {reason}"] += 1
+                usable = reason not in ("excluded video", "licence", "duplicate", "channel limit")
+                if (
+                    usable
+                    and split == "train"
+                    and counts["caption words"] < captions
+                    and caption_channels[item.channel] < limits.channel_words
+                    and is_caption(example, limits)
+                ):
+                    words = [sys.intern(w) for w in example.words[: limits.caption_words]]
+                    seen_videos.add(item.video)
+                    caption_texts.append(words)
+                    caption_channels[item.channel] += len(words)
+                    counts["caption words"] += len(words)
+                    counts["caption transcripts"] += 1
+                    write("captions.sources", _credit(item, "captions", len(words)))
                 continue
             used = 0
             for piece in utterances(example, limits.utterance_words):
@@ -259,21 +302,12 @@ def prepare(
                 channel_words[item.channel] += len(piece.words)
             counts[f"{split} transcripts"] += 1
             counts[f"{split} words"] += used
-            write(
-                "sources",
-                {
-                    "video": item.video,
-                    "link": item.link,
-                    "title": item.title,
-                    "channel": item.channel,
-                    "license": item.license,
-                    "split": split,
-                    "words": used,
-                },
-            )
+            write("sources", _credit(item, split, used))
     finally:
         for file in files.values():
             file.close()
+    if caption_texts:
+        Corpus.from_texts(caption_texts).save(out / "captions.npz")
     counts["channels"] = len(channel_words)
     result = dict(sorted(counts.items()))
     (out / "counts.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
