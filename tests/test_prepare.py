@@ -126,3 +126,5 @@ def test_prepare_command_reads_youtube_commons(tmp_path, capsys):
     counts = json.loads(capsys.readouterr().out)
     assert counts["dropped: excluded video"] == 1
     assert counts["channels"] == 2
+    credit = json.loads((tmp_path / "out" / "sources.jsonl").read_text().splitlines()[0])
+    assert credit["link"] == "https://www.youtube.com/watch?v=v2"

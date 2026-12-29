@@ -172,7 +172,7 @@ def read_youtube_commons(path: Path) -> Iterator[Transcript]:
     """English originals of one YouTube-Commons Parquet file."""
     import pyarrow.parquet as parquet
 
-    columns = ["video_id", "channel_id", "channel", "text", "title", "video_link", "license"]
+    columns = ["video_id", "channel_id", "channel", "text", "title", "license"]
     languages = ["original_language", "transcription_language"]
     for batch in parquet.ParquetFile(path).iter_batches(256, columns=columns + languages):
         for row in batch.to_pylist():
@@ -182,7 +182,7 @@ def read_youtube_commons(path: Path) -> Iterator[Transcript]:
                     row["channel_id"] or row["channel"] or row["video_id"],
                     row["text"] or "",
                     row["title"] or "",
-                    row["video_link"] or "",
+                    f"https://www.youtube.com/watch?v={row['video_id']}",
                     row["license"] or "",
                 )
 
