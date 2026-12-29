@@ -89,7 +89,7 @@ def probabilities(
     device = next(model.parameters()).device
     pieces = Pieces(corpus, tokenizer, max_length - 2)
     spans, kept = reading_windows(corpus, pieces, overlap)
-    result = np.zeros((len(corpus), P + C), dtype=np.float32)
+    result = np.zeros((len(corpus), P + C), dtype=np.float16)
     order = np.argsort(pieces.offsets[spans[:, 1]] - pieces.offsets[spans[:, 0]])
     for step, at in enumerate(range(0, len(order), batch_size)):
         rows = order[at : at + batch_size]

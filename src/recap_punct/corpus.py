@@ -20,6 +20,7 @@ from .labels import CASE_LABELS, PUNCT_LABELS, WordLabel
 P = len(PUNCT_LABELS)
 C = len(CASE_LABELS)
 SURE = 255
+_CHUNK = 1_000_000
 _LOWER, _FIRST = P + CASE_LABELS.index("LOWER"), P + CASE_LABELS.index("FIRST_UPPER")
 _SENTENCE_ENDS = [PUNCT_LABELS.index("PERIOD"), PUNCT_LABELS.index("QUESTION")]
 
@@ -117,16 +118,20 @@ def with_teacher(corpus: Corpus, probabilities: np.ndarray, trust: float = 1.0) 
     `trust` is the teacher's share where a target is known. Texts without utterance ends get them
     at the teacher's sentence ends.
     """
-    old = corpus.targets.astype(np.float32) / SURE
-    mixed = trust * probabilities + (1 - trust) * old
-    for part in (slice(0, P), slice(P, P + C)):
-        unknown = corpus.targets[:, part].max(1) == 0
-        mixed[unknown, part] = probabilities[unknown, part]
+    targets = np.empty_like(corpus.targets)
+    for at in range(0, len(corpus), _CHUNK):  # in parts, because floats need four times the memory
+        rows = slice(at, at + _CHUNK)
+        old, new = corpus.targets[rows], probabilities[rows].astype(np.float32)
+        mixed = trust * new + (1 - trust) * old.astype(np.float32) / SURE
+        for part in (slice(0, P), slice(P, P + C)):
+            unknown = old[:, part].max(1) == 0
+            mixed[unknown, part] = new[unknown, part]
+        targets[rows] = np.rint(mixed * SURE).astype(np.uint8)
     ends = corpus.ends
     if not ends.any():
         ends = np.isin(probabilities[:, :P].argmax(1), _SENTENCE_ENDS)
         ends[corpus.starts[1:] - 1] = True
-    return replace(corpus, targets=np.rint(mixed * SURE).astype(np.uint8), ends=ends)
+    return replace(corpus, targets=targets, ends=ends)
 
 
 def select(corpus: Corpus, keep: np.ndarray) -> Corpus:
@@ -231,8 +236,13 @@ class Pieces:
         begin = np.cumsum(sizes) - sizes
         per_word = sizes[corpus.words]
         self.offsets = np.concatenate([[0], np.cumsum(per_word)])
-        within = np.arange(self.offsets[-1]) - np.repeat(self.offsets[:-1], per_word)
-        self.ids = flat[np.repeat(begin[corpus.words], per_word) + within]
+        parts = [np.zeros(0, dtype=np.int32)]
+        for at in range(0, len(corpus), _CHUNK):
+            size = per_word[at : at + _CHUNK]
+            local = np.cumsum(size) - size
+            shift = np.repeat(begin[corpus.words[at : at + _CHUNK]] - local, size)
+            parts.append(flat[shift + np.arange(len(shift))])
+        self.ids = np.concatenate(parts)
         self.limit = limit
 
     def fit(self, spans: np.ndarray) -> np.ndarray:
