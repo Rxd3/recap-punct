@@ -3,12 +3,21 @@
 **Restore punctuation and casing in English speech transcripts, on an ordinary CPU.**
 
 ```text
-in:   hello everyone how are you today we will talk about language
-out:  Hello everyone, how are you? Today we will talk about language.
+in:   um so i was like you know what let's just go and see what happens
+out:  Um, so I was like, you know what? Let's just go and see what happens.
 ```
 
-> **Status: early development.** The code works from training to inference, but no trained model has been
-> published yet. The example above shows the goal; it is not the output of a released model.
+> **Status: the first model is trained and tested, but not published yet.** Until then, you need to train your own.
+
+## How good is it?
+
+| Model | Size | Punctuation F1 | Casing F1 |
+| --- | ---: | ---: | ---: |
+| Edge-Punct-Casing | 7.5 MB | 60.18 | 81.06 |
+| **RECAP small** | 15.0 MB | **68.68** | **86.58** |
+
+These are scores on 4,228 passages of informal speech from videos the model never saw. Edge-Punct-Casing is
+smaller and about 1.5 times as fast on long text. [All results and their limits](docs/results.md).
 
 ## What it does
 
@@ -63,7 +72,8 @@ utterances and longer passages, and counts sentence-final words separately becau
 ## Licence
 
 The code is under the [MIT licence](LICENSE). A model can carry limits from its training data, so every
-exported model records its data licence in `config.json`.
+exported model records its data licence in `config.json`. RECAP small was trained on openly licensed data; see the
+[model card](MODEL_CARD.md).
 
 RECAP began as a university project by the RECAP team. Its label rules and evaluation design come from the
 [original repository](https://github.com/Rxd3/RECAP).
