@@ -17,8 +17,8 @@ One JSON object per line:
 Two optional files go with it: a list of sample IDs to use, one per line, and a mask file with lines such as
 `{"sample_id": "demo:train:video1-7", "excluded_positions": [2]}` for words without a reliable casing label.
 
-The `mode_A` and `mode_C` files of the RECAP data release `sponspeech-m1-v2` use this format. SponSpeech is
-licensed CC BY-NC 4.0, so use it for research and testing, not for a model offered for commercial use.
+Any transcripts with trusted punctuation can be written in this format. Check their licence first: the published
+model was tested on SponSpeech, which is CC BY-NC 4.0, so it was not used to train it.
 
 ## Build openly licensed training data
 
@@ -36,8 +36,10 @@ channels that are not in the training data.
 
 ## Compare a small model with Edge-Punct-Casing
 
-The commands expect the unpacked data release in `data/`. Lines are split with `\` for macOS and Linux; in
-PowerShell, write each command on one line.
+The commands expect your own files in the format above, here `data/train.jsonl`, `data/validation.jsonl` and
+`data/test.jsonl`. The converted SponSpeech files behind the published scores are not included. ID and mask files
+are optional; see `recap-punct train --help`. Lines are split with `\` for macOS and Linux; in PowerShell, write
+each command on one line.
 
 1. Install everything. For training on an NVIDIA card, first install PyTorch with the command from
    [pytorch.org](https://pytorch.org/get-started/locally/).
@@ -49,16 +51,12 @@ PowerShell, write each command on one line.
 2. Download [Edge-Punct-Casing](https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2)
    and unpack it to `models/edge`, so that `models/edge/model.int8.onnx` exists.
 
-3. Train on SponSpeech.
+3. Train.
 
    ```bash
    recap-punct train \
-     --train data/processed/sponspeech-m1-v2/mode_C/train.jsonl \
-     --train-ids data/splits/sponspeech-m1-v2/default_train/mode_C.ids \
-     --train-masks data/processed/sponspeech-m1-v2/masks/case_joint/train.jsonl \
-     --validation data/processed/sponspeech-m1-v2/mode_C/validation.jsonl \
-     --validation-ids data/splits/sponspeech-m1-v2/primary_eval/validation_mode_C.ids \
-     --validation-masks data/processed/sponspeech-m1-v2/masks/case_joint/validation.jsonl \
+     --train data/train.jsonl \
+     --validation data/validation.jsonl \
      --out runs/electra-small
    ```
 
@@ -66,23 +64,20 @@ PowerShell, write each command on one line.
 
    ```bash
    recap-punct export runs/electra-small --out models/electra-small \
-     --name "RECAP small (research)" --data-license "CC BY-NC 4.0"
+     --name "my model" --data-license "CC BY 4.0"
    ```
 
 5. Compare on validation data while anything can still change, and on the test data once, at the end.
 
    ```bash
    recap-punct benchmark \
-     --data data/processed/sponspeech-m1-v2/mode_A/test.jsonl \
-     --data-ids data/splits/sponspeech-m1-v2/primary_eval/test_mode_A.ids \
-     --data-masks data/processed/sponspeech-m1-v2/masks/case_joint/test.jsonl \
+     --data data/test.jsonl \
      --system edge=models/edge --system recap=models/electra-small --json runs/test.json
    ```
 
 ## Reading the scores
 
-- **punctuation:** the mean F1 of comma, full stop and question mark. On `test_mode_A.ids` with single
-  utterances, this is the same measure as "mode A" in the original project.
+- **punctuation:** the mean F1 of comma, full stop and question mark.
 - **punctuation inside:** the same without the last word of each utterance or passage.
 - **casing:** the mean F1 of the three casing labels, without masked words.
 - **Intervals** come from resampling whole recordings 1,000 times.

@@ -66,5 +66,5 @@ Measured on validation data with one CPU thread of an Intel i7-13700H.
 - Training on the same source as the test does better: the same kind of model trained on SponSpeech
   scores 71.04 on test passages. It is not published, because SponSpeech is non-commercial.
 
-The test files and scoring are described in [training.md](training.md). SponSpeech is by
-[Liu and Beigi (2024)](https://arxiv.org/abs/2409.11241), CC BY-NC 4.0.
+The scoring is described in [training.md](training.md). The converted test files are not part of this repository.
+SponSpeech is by [Liu and Beigi (2024)](https://arxiv.org/abs/2409.11241), CC BY-NC 4.0.

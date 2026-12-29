@@ -71,6 +71,3 @@ utterances and longer passages, and counts sentence-final words separately becau
 The code is under the [MIT licence](https://github.com/Rxd3/recap-punct/blob/main/LICENSE). A model can carry limits from its training data, so every
 exported model records its data licence in `config.json`. RECAP small was trained on openly licensed data; see the
 [model card](https://github.com/Rxd3/recap-punct/blob/main/MODEL_CARD.md).
-
-RECAP began as a university project by the RECAP team. Its label rules and evaluation design come from the
-[original repository](https://github.com/Rxd3/RECAP).
