@@ -1,0 +1,25 @@
+name: Publish to PyPI
+
+# Runs when a GitHub release is published. PyPI trusts this workflow, so no password is stored.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install build && python -m build
+      - run: test -f "dist/recap_punct-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+      - uses: pypa/gh-action-pypi-publish@release/v1

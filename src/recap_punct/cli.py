@@ -25,7 +25,7 @@ def _parser() -> argparse.ArgumentParser:
     restore = commands.add_parser("restore", help="restore text from an argument, a file or stdin")
     restore.add_argument("text", nargs="?", help="the text; without it, --file or stdin is read")
     restore.add_argument("--file", type=Path, help="read the text from this UTF-8 file")
-    restore.add_argument("--model", type=Path, help="model folder (default: $RECAP_PUNCT_MODEL)")
+    restore.add_argument("--model", type=Path, help="model folder (default: the published model)")
 
     prepare = commands.add_parser("prepare", help="build training data from YouTube-Commons files")
     prepare.add_argument("files", type=Path, nargs="+", help="YouTube-Commons Parquet files")

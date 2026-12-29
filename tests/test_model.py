@@ -115,5 +115,7 @@ def test_missing_model(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("RECAP_PUNCT_MODEL", raising=False)
     with pytest.raises(ModelNotFoundError, match="missing model.onnx"):
         Restorer(tmp_path)
+    monkeypatch.setattr("recap_punct.download.URL", tmp_path.as_uri())
+    monkeypatch.setenv("RECAP_PUNCT_CACHE", str(tmp_path / "cache"))
     assert main(["restore", "hello"]) == 1
-    assert "no model given" in capsys.readouterr().err
+    assert "could not download the model" in capsys.readouterr().err

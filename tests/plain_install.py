@@ -13,7 +13,9 @@ again = Tokenizer.from_str(tokenizer.to_str())
 assert word_pieces(again, ["teas", "x", ""], 8) == [[1, 2], [0], [0]]
 
 result = subprocess.run(
-    [sys.executable, "-m", "recap_punct", "restore", "hello"], capture_output=True, text=True
+    [sys.executable, "-m", "recap_punct", "restore", "hello", "--model", "nowhere"],
+    capture_output=True,
+    text=True,
 )
-assert result.returncode == 1 and "no model given" in result.stderr, result.stderr
+assert result.returncode == 1 and "not a RECAP model" in result.stderr, result.stderr
 print("plain install works")

@@ -19,7 +19,13 @@ out:  Um, so I was like, you know what? Let's just go and see what happens.
 
 ## Use
 
-Run it with the `recap-punct` Python package, which splits long text and writes the labels back into it.
+```bash
+pip install recap-punct
+recap-punct restore "um so i was like you know what let's just go and see what happens"
+```
+
+The [recap-punct](https://github.com/Rxd3/recap-punct) package downloads the model, splits long text and writes
+the labels back into it.
 
 ## Accuracy
 
@@ -30,7 +36,7 @@ about 1.5 times as fast. All scores and their limits are in
 
 ## Training
 
-- **Base:** ELECTRA-small (Apache 2.0) with one output for punctuation and one for casing.
+- **Base:** ELECTRA-small (Apache 2.0, licence text in `ELECTRA-LICENSE.txt`) with one output for punctuation and one for casing.
 - **Data:** 5.4 million words from 2,790 YouTube videos in YouTube-Commons, all marked Creative Commons
   Attribution. Only transcripts with careful punctuation and casing were kept, about 2% of the English words.
 - **Settings:** 4 epochs with the defaults of `recap-punct train`, then 8-bit weights.

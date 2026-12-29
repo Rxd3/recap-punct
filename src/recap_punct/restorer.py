@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .download import published_model
 from .encoding import SpecialIds, Window, join_pieces, pad, plan_windows, word_pieces
 from .labels import CASE_LABELS, PUNCT_LABELS, WordLabel, capitalise_sentences
 from .text import split_words, write_labels
@@ -19,13 +20,14 @@ MODEL_FILES = ("model.onnx", "tokenizer.json", "config.json")
 
 
 class ModelNotFoundError(FileNotFoundError):
-    """No model folder was given, or the folder is not a RECAP model."""
+    """The folder is not a RECAP model."""
 
 
 class Restorer:
     """Restores punctuation and casing with the model in `model_dir`.
 
-    Without `model_dir`, the folder named by the RECAP_PUNCT_MODEL environment variable is used.
+    Without `model_dir`, the folder named by the RECAP_PUNCT_MODEL environment variable is used, or
+    else the published model, which is downloaded once (15 MB).
     """
 
     def __init__(
@@ -34,11 +36,7 @@ class Restorer:
         import onnxruntime
         from tokenizers import Tokenizer
 
-        chosen = model_dir or os.environ.get(MODEL_ENV)
-        if not chosen:
-            raise ModelNotFoundError(
-                f"no model given: pass a model folder or set {MODEL_ENV}; none is published yet"
-            )
+        chosen = model_dir or os.environ.get(MODEL_ENV) or published_model()
         folder = Path(chosen)
         missing = [name for name in MODEL_FILES if not (folder / name).is_file()]
         if missing:
@@ -105,7 +103,7 @@ class Restorer:
 
 @lru_cache(maxsize=2)
 def _cached(model_dir: str) -> Restorer:
-    return Restorer(model_dir)
+    return Restorer(model_dir or None)
 
 
 def restore(text: str, model_dir: str | os.PathLike[str] | None = None) -> str:
