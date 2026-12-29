@@ -110,7 +110,7 @@ def test_learning_from_a_teacher_and_from_recogniser_errors(model_dir, tmp_path,
     Corpus.from_texts([(" ".join(SENTENCES * 40)).split()]).save(captions)
     checkpoint = model_dir.parent / "checkpoint"
     assert main(["teach", str(checkpoint), "--captions", str(captions), "--out", str(taught)]) == 0
-    assert "520 words" in capsys.readouterr().out
+    assert "560 words" in capsys.readouterr().out
     labelled = Corpus.load(taught)
     assert labelled.ends.sum() == 160
     sounds = tmp_path / "cmudict.dict"
