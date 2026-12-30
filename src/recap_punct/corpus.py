@@ -21,7 +21,6 @@ P = len(PUNCT_LABELS)
 C = len(CASE_LABELS)
 SURE = 255
 _CHUNK = 1_000_000
-_LOWER, _FIRST = P + CASE_LABELS.index("LOWER"), P + CASE_LABELS.index("FIRST_UPPER")
 _SENTENCE_ENDS = [PUNCT_LABELS.index("PERIOD"), PUNCT_LABELS.index("QUESTION")]
 
 
@@ -140,90 +139,6 @@ def select(corpus: Corpus, keep: np.ndarray) -> Corpus:
     rows = np.repeat(keep, sizes)
     starts = np.concatenate([[0], np.cumsum(sizes[keep])])
     return Corpus(corpus.vocab, corpus.words[rows], corpus.targets[rows], corpus.ends[rows], starts)
-
-
-@dataclass(frozen=True)
-class Noise:
-    """How to imitate a speech recogniser. Rates are drawn anew for every text."""
-
-    clean_texts: float = 0.4  # share of texts without errors
-    max_rate: float = 0.25  # errors per word in the worst texts
-    replaced: float = 0.6  # of the errors; the rest after `deleted` are inserted words
-    deleted: float = 0.25
-
-
-_FILLERS = ("uh", "um", "a", "the", "and", "i")
-
-
-def add_errors(
-    corpus: Corpus, similar: np.ndarray, rng: np.random.Generator, noise: Noise | None = None
-) -> Corpus:
-    """A copy with recogniser-like errors. `similar[w]` lists words that sound like w, or -1.
-
-    Labels move as in `asr.transfer`: the mark of a deleted word goes to the word before it, and
-    casing is unknown where a word is wrong.
-    """
-    noise = noise or Noise()
-    vocab, extra = _with_words(corpus.vocab, _FILLERS)
-    total, texts = len(corpus), len(corpus.starts) - 1
-    rates = rng.random(texts) * noise.max_rate * (rng.random(texts) >= noise.clean_texts)
-    chance = np.repeat(rates, np.diff(corpus.starts))
-    wrong = rng.random(total) < chance
-    kind = rng.random(total)
-    words, targets, ends = corpus.words.copy(), corpus.targets.copy(), corpus.ends.copy()
-
-    at = np.flatnonzero(wrong & (kind < noise.replaced))
-    new = similar[words[at], rng.integers(0, similar.shape[1], len(at))]
-    at, new = at[new >= 0], new[new >= 0]
-    words[at] = new
-    targets[at, P:] = 0
-
-    gone = wrong & (kind >= noise.replaced) & (kind < noise.replaced + noise.deleted)
-    first = np.zeros(total, dtype=bool)
-    first[corpus.starts[:-1]] = True
-    gone &= ~first  # a text never becomes empty, and a mark always has a word before it
-    mark = targets[:, :P].argmax(1)
-    for i in np.flatnonzero(gone & ((mark > 0) | ends)).tolist():
-        before = i - 1
-        while gone[before]:
-            before -= 1
-        if mark[i] > mark[before]:
-            mark[before] = mark[i]
-            targets[before, :P] = targets[i, :P]
-        ends[before] |= ends[i]
-
-    more = wrong & (kind >= noise.replaced + noise.deleted)
-    copies = np.where(gone, 0, np.where(more, 2, 1))
-    source = np.repeat(np.arange(total), copies)
-    position = np.cumsum(copies) - copies  # of the first copy of each word
-    added = position[more]
-    words, targets, ends = words[source], targets[source], ends[source]
-    repeated = rng.random(len(added)) < 0.5  # speakers and recognisers both repeat words
-    filler = np.array(extra, dtype=np.int32)[rng.integers(0, len(extra), len(added))]
-    words[added] = np.where(repeated, words[added], filler)
-    targets[added] = 0
-    targets[added, 0] = SURE
-    ends[added] = False
-    sizes = np.add.reduceat(copies, corpus.starts[:-1]) if texts else np.zeros(0, dtype=np.int64)
-    result = Corpus(vocab, words, targets, ends, np.concatenate([[0], np.cumsum(sizes)]))
-    _capitalise(result)
-    return result
-
-
-def _with_words(vocab: list[str], words: Sequence[str]) -> tuple[list[str], list[int]]:
-    index = {word: i for i, word in enumerate(vocab)}
-    places = [index.setdefault(word, len(index)) for word in words]
-    return list(index), places
-
-
-def _capitalise(corpus: Corpus) -> None:
-    """A lowercase word that now follows a sentence end starts the sentence."""
-    starts = np.zeros(len(corpus), dtype=bool)
-    starts[1:] = np.isin(corpus.targets[:-1, :P].argmax(1), _SENTENCE_ENDS)
-    starts[corpus.starts[:-1]] = False
-    small = starts & (corpus.targets[:, _LOWER] == SURE)
-    corpus.targets[small, _LOWER] = 0
-    corpus.targets[small, _FIRST] = SURE
 
 
 class Pieces:

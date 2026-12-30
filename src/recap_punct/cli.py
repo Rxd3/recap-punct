@@ -36,12 +36,6 @@ def _parser() -> argparse.ArgumentParser:
         "--captions", type=int, default=0, metavar="WORDS", help="also collect raw captions"
     )
 
-    meetings = commands.add_parser("prepare-meetings", help="build data from AMI and ICSI")
-    meetings.add_argument("--ami", type=Path, help="unpacked manual AMI annotations")
-    meetings.add_argument("--ami-heard", type=Path, help="unpacked automatic AMI annotations")
-    meetings.add_argument("--icsi", type=Path, help="unpacked original ICSI transcripts")
-    meetings.add_argument("--out", type=Path, required=True, help="new data folder")
-
     asr = commands.add_parser("asr-test", help="build test data from real recogniser output")
     asr.add_argument("--reference", type=Path, required=True, help="folder of .nlp transcripts")
     asr.add_argument("--heard", action="append", default=[], metavar="NAME=FOLDER")
@@ -68,9 +62,6 @@ def _parser() -> argparse.ArgumentParser:
     train.add_argument("--teacher", type=Path, help="checkpoint to mix into the training labels")
     train.add_argument(
         "--gold-repeats", type=int, default=1, help="with --taught, passes over --train"
-    )
-    train.add_argument(
-        "--errors", type=Path, metavar="CMUDICT", help="imitate recogniser errors with this file"
     )
 
     export = commands.add_parser("export", help="turn a checkpoint into an ONNX model folder")
@@ -121,13 +112,6 @@ def _prepare(args: argparse.Namespace) -> None:
     print(json.dumps(counts, indent=2))
 
 
-def _prepare_meetings(args: argparse.Namespace) -> None:
-    from .meetings import build_meetings
-
-    counts = build_meetings(args.out, ami=args.ami, ami_heard=args.ami_heard, icsi=args.icsi)
-    print(json.dumps(counts, indent=2))
-
-
 def _asr_test(args: argparse.Namespace) -> None:
     from .asr import build_test
 
@@ -161,7 +145,6 @@ def _train(args: argparse.Namespace) -> None:
         learning_rate=args.learning_rate,
         max_length=args.max_length,
         seed=args.seed,
-        errors=args.errors is not None,
         gold_repeats=args.gold_repeats,
     )
     training = read_examples(args.train, args.train_ids, args.train_masks)
@@ -172,7 +155,6 @@ def _train(args: argparse.Namespace) -> None:
         args.out,
         config,
         taught=Corpus.load(args.taught) if args.taught else None,
-        pronunciations=args.errors,
         teacher=args.teacher,
         log=lambda line: print(line, flush=True),
     )
@@ -205,7 +187,6 @@ def _benchmark(args: argparse.Namespace) -> None:
 _COMMANDS = {
     "restore": _restore,
     "prepare": _prepare,
-    "prepare-meetings": _prepare_meetings,
     "asr-test": _asr_test,
     "teach": _teach,
     "train": _train,

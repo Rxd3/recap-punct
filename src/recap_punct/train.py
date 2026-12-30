@@ -21,7 +21,6 @@ from .corpus import (
     Corpus,
     P,
     Pieces,
-    add_errors,
     labels_of,
     merge,
     random_spans,
@@ -33,7 +32,6 @@ from .data import Example, passages
 from .encoding import SpecialIds
 from .labels import CASE_LABELS, PUNCT_LABELS
 from .metrics import VIEWS, group_confusions, macro_f1
-from .sounds import read_pronunciations, similar_words
 
 Log = Callable[[str], None]
 
@@ -50,7 +48,6 @@ class TrainConfig:
     warmup: float = 0.05
     case_weight: float = 0.5
     seed: int = 2026
-    errors: bool = False  # imitate a speech recogniser's mistakes in the labelled text
     gold_repeats: int = 1  # passes over the labelled text for each pass over the teacher's
 
 
@@ -173,21 +170,6 @@ def _loss(
     return loss
 
 
-def _epoch(
-    gold: Corpus,
-    taught: Corpus | None,
-    similar: np.ndarray | None,
-    config: TrainConfig,
-    rng: np.random.Generator,
-) -> Corpus:
-    """The text of one epoch, with new recogniser errors every time."""
-    copies = [
-        add_errors(gold, similar, rng) if similar is not None else gold
-        for _ in range(config.gold_repeats if taught else 1)
-    ]
-    return merge([*copies, taught]) if taught else merge(copies)
-
-
 def _batches(
     corpus: Corpus,
     tokenizer: Any,
@@ -215,7 +197,6 @@ def train(
     config: TrainConfig,
     *,
     taught: Corpus | None = None,
-    pronunciations: Path | None = None,
     teacher: Path | None = None,
     pretrained: tuple[Any, Tokenizer, SpecialIds] | None = None,
     log: Log = print,
@@ -223,8 +204,7 @@ def train(
     """Train, keep the epoch with the best validation punctuation F1, and return the history.
 
     `taught` is more text, labelled by a teacher model. `teacher` is a checkpoint whose opinion is
-    mixed into the labels of `training`. `pronunciations` is a CMUdict file, used if
-    `config.errors` is set.
+    mixed into the labels of `training`.
     """
     if not training or not validation:
         raise ValueError("training and validation examples are both needed")
@@ -232,17 +212,11 @@ def train(
         raise ValueError("a video is in both the training and the validation examples")
     if (out / "checkpoint.json").exists():
         raise FileExistsError(f"{out}: already holds a checkpoint")
-    if config.errors and pronunciations is None:
-        raise ValueError("imitating recogniser errors needs a pronunciation file")
     torch.manual_seed(config.seed)
     rng = np.random.default_rng(config.seed)
     gold = Corpus.from_examples(training)
     if teacher is not None:
         gold = with_teacher(gold, teach(teacher, gold), trust=0.5)
-    similar = None
-    if config.errors and pronunciations is not None:
-        counts = np.bincount(gold.words, minlength=len(gold.vocab))
-        similar = similar_words(gold.vocab, counts, read_pronunciations(pronunciations))
     encoder, tokenizer, special = pretrained or load_pretrained(config)
     device = _device()
     model = Tagger(encoder).float().to(device)  # some checkpoints load as float16, which overflows
@@ -250,12 +224,15 @@ def train(
         name: (items, Corpus.from_examples(items, joined=False))
         for name, items in (("utterances", list(validation)), ("passages", passages(validation)))
     }
-    # The data is drawn anew every epoch; its size changes little, so the first draw sets the plan.
-    text = _epoch(gold, taught, similar, config, rng)
+    text = merge([*[gold] * config.gold_repeats, taught]) if taught else gold
+    # The spans are drawn anew every epoch; their number changes little, so one draw sets the plan.
     planned = len(Pieces(text, tokenizer, config.max_length - 2).fit(random_spans(text, rng)))
     total = config.epochs * math.ceil(planned / config.batch_size)
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay
+        model.parameters(),
+        lr=config.learning_rate,
+        weight_decay=config.weight_decay,
+        fused=device.type == "cuda",  # needs less memory
     )
     schedule = torch.optim.lr_scheduler.LambdaLR(
         optimizer, lambda step: _schedule(step, total, config.warmup)
@@ -264,8 +241,6 @@ def train(
     best = -1.0
     log(f"training on {device}: {len(text):,} words an epoch, about {total:,} steps")
     for epoch in range(1, config.epochs + 1):
-        if epoch > 1:
-            text = _epoch(gold, taught, similar, config, rng)
         model.train()
         began, steps = time.perf_counter(), 0
         loss_sum = torch.zeros((), device=device)
