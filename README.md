@@ -4,7 +4,7 @@
 
 ```text
 in:   um so i was like you know what let's just go and see what happens
-out:  Um, so I was like, you know what? Let's just go and see what happens.
+out:  Um, so I was like, you know what, let's just go and see what happens.
 ```
 
 ## How good is it?
@@ -12,10 +12,12 @@ out:  Um, so I was like, you know what? Let's just go and see what happens.
 | Model | Size | Punctuation F1 | Casing F1 |
 | --- | ---: | ---: | ---: |
 | Edge-Punct-Casing | 7.5 MB | 60.18 | 81.06 |
-| **RECAP small** | 15.0 MB | **68.68** | **86.58** |
+| RECAP small 0.1 | 15.0 MB | 68.68 | 86.58 |
+| **RECAP small 0.2** | 15.0 MB | **72.10** | **87.77** |
 
 These are scores on 4,228 passages of informal speech from videos the model never saw. Edge-Punct-Casing is
-smaller and about 1.5 times as fast on long text. [All results and their limits](https://github.com/Rxd3/recap-punct/blob/main/docs/results.md).
+smaller and about 1.4 times as fast on long text. RECAP small was also tested on podcasts, casual interviews and the output of
+three speech recognisers, with lower scores where words were misheard. [All results and their limits](https://github.com/Rxd3/recap-punct/blob/main/docs/results.md).
 
 ## What it does
 

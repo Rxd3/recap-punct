@@ -32,6 +32,21 @@ def _parser() -> argparse.ArgumentParser:
     prepare.add_argument("--out", type=Path, required=True, help="new data folder")
     prepare.add_argument("--exclude-videos", type=Path, help="video IDs to leave out, one per line")
 
+    prepare.add_argument(
+        "--captions", type=int, default=0, metavar="WORDS", help="also collect raw captions"
+    )
+
+    asr = commands.add_parser("asr-test", help="build test data from real recogniser output")
+    asr.add_argument("--reference", type=Path, required=True, help="folder of .nlp transcripts")
+    asr.add_argument("--heard", action="append", default=[], metavar="NAME=FOLDER")
+    asr.add_argument("--source", required=True, help="name of the data, used in the sample IDs")
+    asr.add_argument("--out", type=Path, required=True, help="data folder")
+
+    teach = commands.add_parser("teach", help="label raw captions with a trained checkpoint")
+    teach.add_argument("checkpoint", type=Path)
+    teach.add_argument("--captions", type=Path, required=True, help="captions.npz from 'prepare'")
+    teach.add_argument("--out", type=Path, required=True, help="new .npz file")
+
     train = commands.add_parser("train", help="fine-tune a small encoder (needs the 'train' extra)")
     _add_data(train, "train")
     _add_data(train, "validation")
@@ -41,7 +56,13 @@ def _parser() -> argparse.ArgumentParser:
     train.add_argument("--epochs", type=int, default=4)
     train.add_argument("--batch-size", type=int, default=32)
     train.add_argument("--learning-rate", type=float, default=2e-4)
+    train.add_argument("--max-length", type=int, default=256, help="subwords per model input")
     train.add_argument("--seed", type=int, default=2026)
+    train.add_argument("--taught", type=Path, help="more text, labelled with 'teach'")
+    train.add_argument("--teacher", type=Path, help="checkpoint to mix into the training labels")
+    train.add_argument(
+        "--gold-repeats", type=int, default=1, help="with --taught, passes over --train"
+    )
 
     export = commands.add_parser("export", help="turn a checkpoint into an ONNX model folder")
     export.add_argument("checkpoint", type=Path)
@@ -85,11 +106,34 @@ def _prepare(args: argparse.Namespace) -> None:
 
     excluded = frozenset(read_ids(args.exclude_videos)) if args.exclude_videos else frozenset()
     rows = (item for path in args.files for item in read_youtube_commons(path))
-    counts = prepare(rows, args.out, source="youtube-commons", excluded=excluded)
+    counts = prepare(
+        rows, args.out, source="youtube-commons", excluded=excluded, captions=args.captions
+    )
     print(json.dumps(counts, indent=2))
 
 
+def _asr_test(args: argparse.Namespace) -> None:
+    from .asr import build_test
+
+    pairs = [spec.partition("=") for spec in args.heard]
+    heard = {name: Path(folder) for name, _, folder in pairs}
+    print(json.dumps(build_test(args.reference, heard, args.out, source=args.source), indent=2))
+
+
+def _teach(args: argparse.Namespace) -> None:
+    from .corpus import Corpus, with_teacher
+    from .train import teach
+
+    if args.out.exists():
+        raise FileExistsError(f"{args.out}: already exists")
+    captions = Corpus.load(args.captions)
+    scores = teach(args.checkpoint, captions, log=lambda line: print(line, flush=True))
+    with_teacher(captions, scores).save(args.out)
+    print(f"{args.out}: {len(captions):,} words")
+
+
 def _train(args: argparse.Namespace) -> None:
+    from .corpus import Corpus
     from .data import read_examples
     from .train import TrainConfig, train
 
@@ -99,11 +143,21 @@ def _train(args: argparse.Namespace) -> None:
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,
+        max_length=args.max_length,
         seed=args.seed,
+        gold_repeats=args.gold_repeats,
     )
     training = read_examples(args.train, args.train_ids, args.train_masks)
     validation = read_examples(args.validation, args.validation_ids, args.validation_masks)
-    train(training, validation, args.out, config, log=lambda line: print(line, flush=True))
+    train(
+        training,
+        validation,
+        args.out,
+        config,
+        taught=Corpus.load(args.taught) if args.taught else None,
+        teacher=args.teacher,
+        log=lambda line: print(line, flush=True),
+    )
 
 
 def _export(args: argparse.Namespace) -> None:
@@ -133,6 +187,8 @@ def _benchmark(args: argparse.Namespace) -> None:
 _COMMANDS = {
     "restore": _restore,
     "prepare": _prepare,
+    "asr-test": _asr_test,
+    "teach": _teach,
     "train": _train,
     "export": _export,
     "benchmark": _benchmark,

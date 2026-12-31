@@ -128,3 +128,18 @@ def test_prepare_command_reads_youtube_commons(tmp_path, capsys):
     assert counts["channels"] == 2
     credit = json.loads((tmp_path / "out" / "sources.jsonl").read_text().splitlines()[0])
     assert credit["link"] == "https://www.youtube.com/watch?v=v2"
+
+
+def test_raw_captions_are_collected_for_a_teacher(tmp_path):
+    from recap_punct.corpus import Corpus
+
+    raw = GOOD.lower().replace(".", "").replace(",", "").replace("?", "") * 4
+    items = [Transcript(f"c{n}", f"raw{n}", f"video {n} {raw}", license=CC) for n in range(9)]
+    limits = Limits(validation_share=0.0, caption_words=400)
+    out = tmp_path / "out"
+    counts = prepare([*transcripts(), *items], out, source="demo", limits=limits, captions=1500)
+    assert counts["caption transcripts"] == 4
+    captions = Corpus.load(out / "captions.npz")
+    assert len(captions) == counts["caption words"] == 1600
+    assert len((out / "captions.sources.jsonl").read_text().splitlines()) == 4
+    assert not captions.targets.any()

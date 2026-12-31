@@ -8,10 +8,10 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-MODEL = "recap-small-0.1"
-URL = "https://github.com/Rxd3/recap-punct/releases/download/v0.1.0"
+MODEL = "recap-small-0.2"
+URL = "https://github.com/Rxd3/recap-punct/releases/download/v0.2.0"
 SHA256 = {
-    "model.onnx": "efe4699b094f41c7df08712a4f58026d9439012796a9abf850d4402a5136c858",
+    "model.onnx": "ee00e7f5af5ecabdccc667462153ebc4d86af49017f019cb7f922405c9078bf7",
     "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
     "config.json": "90549a33c2dd8db009f91c594435be2ac5a6f3dd3e513cf7f0b4153525708dd1",
 }

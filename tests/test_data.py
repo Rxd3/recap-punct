@@ -1,10 +1,9 @@
 import json
-import random
 
 import pytest
 from helpers import example, write_jsonl
 
-from recap_punct.data import DataError, consecutive_runs, passages, read_examples, training_mix
+from recap_punct.data import DataError, consecutive_runs, passages, read_examples
 
 TALK = [example("vid-a", n, f"this is part {n} of the talk") for n in (1, 2, 3, 5)]
 
@@ -44,11 +43,3 @@ def test_passages_keep_every_word():
     joined = passages(TALK, min_words=10)
     assert [len(p.words) for p in joined] == [14, 7, 7]
     assert joined[0].labels == TALK[0].labels + TALK[1].labels
-
-
-def test_training_mix_keeps_every_word_and_cuts_inside_sentences():
-    talk = [example("v", n, "one two three four five six seven") for n in range(60)]
-    mix = training_mix(talk, random.Random(3), max_words=30, whole=0.0)
-    assert sum(len(e.words) for e in mix) == 60 * 7
-    assert any(e.labels[-1].punct == "O" for e in mix)
-    assert max(len(e.words) for e in mix) <= 30

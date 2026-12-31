@@ -34,6 +34,48 @@ recap-punct prepare data/youtube-commons/*.parquet --out data/open --exclude-vid
 `sources.jsonl`. Publish `sources.jsonl` with the model: CC BY requires credit to the creators. Validation uses
 channels that are not in the training data.
 
+## Learn from a larger model
+
+A large model punctuates better than a small one, but it is too big to ship. It can teach the small one instead:
+it labels raw captions, which are plentiful, and the small model trains on those labels as well.
+
+1. Collect raw captions with the training data, here up to 40 million words. They come from the same
+   openly licensed videos and are credited in `captions.sources.jsonl`.
+
+   ```bash
+   recap-punct prepare data/youtube-commons/*.parquet --out data/open --captions 40000000
+   ```
+
+2. Train the teacher on the careful transcripts. This needs a GPU with 6 GB of memory and a few hours.
+
+   ```bash
+   recap-punct train --train data/open/train.jsonl --validation data/open/validation.jsonl \
+     --pretrained microsoft/deberta-v3-base --batch-size 8 --learning-rate 3e-5 --out runs/teacher
+   ```
+
+3. Let it label the captions, then train the small model on both.
+
+   ```bash
+   recap-punct teach runs/teacher --captions data/open/captions.npz --out data/taught.npz
+   recap-punct train --train data/open/train.jsonl --validation data/open/validation.jsonl \
+     --taught data/taught.npz --teacher runs/teacher --out runs/small
+   ```
+
+Add the mask files with `--train-masks` and `--validation-masks`.
+
+## Test on real speech-recognition output
+
+Recognisers mishear, drop and add words. `asr-test` aligns their output with a careful transcript of the same
+recording and moves each mark to the word that was heard in its place. The casing of a wrong word is not scored.
+It reads the `.nlp` tables of [Rev's speech-datasets](https://github.com/revdotcom/speech-datasets):
+
+```bash
+recap-punct asr-test --reference earnings21/transcripts/nlp_references \
+  --heard kaldi=earnings21/output/rev/kaldi/nlp --source earnings21 --out data/asr
+```
+
+A third of the recordings go to `*.dev.jsonl`, for development. Keep `*.test.jsonl` for one final test.
+
 ## Compare a small model with Edge-Punct-Casing
 
 The commands expect your own files in the format above, here `data/train.jsonl`, `data/validation.jsonl` and

@@ -50,7 +50,7 @@ def model_dir(tmp_path_factory):
 
     folder = tmp_path_factory.mktemp("model")
     torch.manual_seed(0)
-    config = TrainConfig(max_length=40, epochs=8, batch_size=8, learning_rate=1e-2)
+    config = TrainConfig(max_length=40, epochs=12, batch_size=8, learning_rate=1e-2)
     history = train(
         talk("a", 240),
         talk("b", 40),
@@ -60,6 +60,7 @@ def model_dir(tmp_path_factory):
         log=lambda line: None,
     )
     assert max(row["selection"] for row in history) > 0.95
+    assert max(row["utterances"]["casing"] for row in history) > 0.6  # no word is in all capitals
     export(folder / "checkpoint", folder / "full", name="tiny", data_license="MIT", quantize=False)
     return export(folder / "checkpoint", folder / "onnx", name="tiny", data_license="MIT")
 
@@ -100,6 +101,30 @@ def test_command_line(model_dir, tmp_path, capsys):
     assert main(["benchmark", "--data", str(data), *arguments]) == 0
     assert "| tiny |" in capsys.readouterr().out
     assert json.loads(report.read_text())["utterances"]["examples"] == 12
+
+
+def test_learning_from_a_teacher(model_dir, tmp_path, capsys):
+    from recap_punct.corpus import Corpus
+    from recap_punct.train import TrainConfig, train
+
+    captions, taught = tmp_path / "captions.npz", tmp_path / "taught.npz"
+    Corpus.from_texts([(" ".join(SENTENCES * 40)).split()]).save(captions)
+    checkpoint = model_dir.parent / "checkpoint"
+    assert main(["teach", str(checkpoint), "--captions", str(captions), "--out", str(taught)]) == 0
+    assert "560 words" in capsys.readouterr().out
+    labelled = Corpus.load(taught)
+    assert labelled.ends.sum() == 160
+    history = train(
+        talk("a", 160),
+        talk("b", 40),
+        tmp_path / "student",
+        TrainConfig(max_length=40, epochs=8, batch_size=8, learning_rate=1e-2),
+        taught=labelled,
+        teacher=checkpoint,
+        pretrained=tiny_pretrained(),
+        log=lambda line: None,
+    )
+    assert max(row["selection"] for row in history) > 0.9
 
 
 def test_overlapping_videos_are_refused(tmp_path):

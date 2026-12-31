@@ -8,7 +8,6 @@ place in its video.
 from __future__ import annotations
 
 import json
-import random
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -125,37 +124,3 @@ def passages(examples: Iterable[Example], min_words: int = 150) -> list[Example]
         if pending:
             result.append(join(pending))
     return result
-
-
-def cut(example: Example, start: int, end: int) -> Example:
-    masked = frozenset(p - start for p in example.case_masked if start <= p < end)
-    return Example(
-        f"{example.id}[{start}:{end}]",
-        example.group,
-        example.words[start:end],
-        example.labels[start:end],
-        masked,
-    )
-
-
-def training_mix(
-    examples: Sequence[Example], rng: random.Random, *, max_words: int = 180, whole: float = 0.3
-) -> list[Example]:
-    """One epoch: some whole utterances, the rest random stretches of running speech.
-
-    Real transcripts start and stop anywhere. A model that only sees whole utterances learns that
-    the last word always ends a sentence.
-    """
-    mix: list[Example] = []
-    for run in consecutive_runs(examples):
-        if rng.random() < whole:
-            mix.extend(run)
-            continue
-        text = join(run)
-        start = 0
-        while start < len(text.words):
-            end = min(len(text.words), start + rng.randint(max(1, max_words // 6), max_words))
-            mix.append(cut(text, start, end))
-            start = end
-    rng.shuffle(mix)
-    return mix
