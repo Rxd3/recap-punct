@@ -51,12 +51,12 @@ test. It is about 1.4 times as fast on long text. All scores and their limits ar
   punctuation. A larger model, [DeBERTa-v3-base](https://huggingface.co/microsoft/deberta-v3-base) (MIT licence), was trained on
   the careful transcripts and labelled them.
 - **Settings:** 7 epochs with the defaults of `recap-punct train`, then 8-bit weights.
-- **Credits:** all videos are marked Creative Commons Attribution. `sources.jsonl` lists each one with its channel and link.
+- **Credits:** all videos are marked Creative Commons Attribution. `sources.jsonl` lists each one with its channel and link, and 80 more that were only used to pick the best epoch.
 
 ## Limits
 
 - English only. It does not add exclamation marks, colons, semicolons or dashes.
-- Commas are its weakest mark. It can end a sentence too early, and the next word then gets a wrong capital.
+- Commas and question marks are its weakest marks. It can end a sentence too early, and the next word then gets a wrong capital.
 - It makes more mistakes where a speech recogniser misheard words, and on podcasts.
 - Many of its training labels came from another model, so it can repeat that model's mistakes.
 - In a check of 30 careful transcripts used for training, 6 had faults, such as speaker names left in the text.
